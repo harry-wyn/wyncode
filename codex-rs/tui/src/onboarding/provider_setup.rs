@@ -92,7 +92,7 @@ impl ProviderInput {
             let cell = match display {
                 FieldDisplay::Focused | FieldDisplay::Unfocused => grapheme,
                 FieldDisplay::FocusedSecret if content.peek().is_none() => grapheme,
-                FieldDisplay::FocusedSecret | FieldDisplay::UnfocusedSecret => "•",
+                FieldDisplay::FocusedSecret | FieldDisplay::UnfocusedSecret => "●",
             };
             let span = Span::raw(cell.to_owned());
             let span = if focused { span.cyan() } else { span };

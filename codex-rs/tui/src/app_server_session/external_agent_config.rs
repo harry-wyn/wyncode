@@ -6,6 +6,7 @@ use codex_app_server_protocol::ExternalAgentConfigDetectResponse;
 use codex_app_server_protocol::ExternalAgentConfigImportParams;
 use codex_app_server_protocol::ExternalAgentConfigImportResponse;
 use codex_app_server_protocol::ExternalAgentConfigMigrationItem;
+use codex_app_server_protocol::ExternalAgentConfigMigrationItemType;
 
 impl AppServerSession {
     pub(crate) async fn external_agent_config_detect(
@@ -17,6 +18,58 @@ impl AppServerSession {
             .request_typed(ClientRequest::ExternalAgentConfigDetect { request_id, params })
             .await
             .wrap_err("externalAgentConfig/detect failed during external agent import")
+    }
+
+    /// Imports Claude Code sessions for `cwd` that are new or moved on since the last sync.
+    ///
+    /// Waits briefly so the session list that opens next already includes them.
+    pub(crate) async fn sync_claude_sessions(&mut self, cwd: &std::path::Path) -> Result<()> {
+        const MIGRATION_SOURCE: &str = "claude-code";
+        const WAIT_STEPS: usize = 40;
+        if self.external_agent_config_import_in_progress() {
+            return Ok(());
+        }
+        let items = self.pending_claude_sessions(cwd, MIGRATION_SOURCE).await?;
+        if items.is_empty() {
+            return Ok(());
+        }
+        self.external_agent_config_import(items, MIGRATION_SOURCE.to_string())
+            .await?;
+        for _ in 0..WAIT_STEPS {
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            let pending = self.pending_claude_sessions(cwd, MIGRATION_SOURCE).await?;
+            if pending.is_empty() {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    async fn pending_claude_sessions(
+        &mut self,
+        cwd: &std::path::Path,
+        migration_source: &str,
+    ) -> Result<Vec<ExternalAgentConfigMigrationItem>> {
+        let response = self
+            .external_agent_config_detect(ExternalAgentConfigDetectParams {
+                include_home: true,
+                cwds: None,
+                max_session_age_days: Some(3650),
+                max_sessions: Some(1000),
+                source: None,
+                migration_source: Some(migration_source.to_string()),
+            })
+            .await?;
+        Ok(response
+            .items
+            .into_iter()
+            .filter(|item| item.item_type == ExternalAgentConfigMigrationItemType::Sessions)
+            .filter_map(|mut item| {
+                let details = item.details.as_mut()?;
+                details.sessions.retain(|session| session.cwd == cwd);
+                (!details.sessions.is_empty()).then_some(item)
+            })
+            .collect())
     }
 
     pub(crate) async fn external_agent_config_import(

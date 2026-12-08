@@ -137,6 +137,7 @@ impl ChatWidget {
             id,
             process_id,
             source,
+            exit_code,
             ..
         } = &item
         else {
@@ -151,8 +152,14 @@ impl ChatWidget {
             {
                 self.flush_unified_exec_wait_streak();
             }
-            self.track_unified_exec_process_end(id, process_id.as_deref());
+            let finished = self.track_unified_exec_process_end(id, process_id.as_deref());
             if !self.bottom_pane.is_task_running() {
+                // ponytail: only idle finishes are announced; mid-turn ones stay silent.
+                if let Some(command) = finished {
+                    self.add_to_history(history_cell::new_background_command_finished(
+                        &command, *exit_code,
+                    ));
+                }
                 return;
             }
         }
@@ -195,14 +202,17 @@ impl ChatWidget {
         &mut self,
         call_id: &str,
         process_id: Option<&str>,
-    ) {
+    ) -> Option<String> {
         let key = process_id.unwrap_or(call_id);
-        let before = self.unified_exec_processes.len();
+        let index = self
+            .unified_exec_processes
+            .iter()
+            .position(|process| process.key == key)?;
+        let finished = self.unified_exec_processes.remove(index);
         self.unified_exec_processes
             .retain(|process| process.key != key);
-        if self.unified_exec_processes.len() != before {
-            self.sync_unified_exec_footer();
-        }
+        self.sync_unified_exec_footer();
+        Some(finished.command_display)
     }
 
     pub(super) fn sync_unified_exec_footer(&mut self) {
@@ -212,6 +222,7 @@ impl ChatWidget {
             .map(|process| process.command_display.clone())
             .collect();
         self.bottom_pane.set_unified_exec_processes(processes);
+        self.refresh_status_surfaces();
     }
 
     /// Record recent stdout/stderr lines for the unified exec footer.

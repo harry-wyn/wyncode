@@ -173,6 +173,31 @@ impl TranscriptView {
         true
     }
 
+    /// Collapses the expanded activity under a plain click anywhere on its rows.
+    pub(super) fn collapse_expanded_at(
+        &mut self,
+        cells: &[Arc<dyn HistoryCell>],
+        row: u16,
+    ) -> bool {
+        if self.detailed || self.mode != HistoryRenderMode::Rich {
+            return false;
+        }
+        let Some(visible) = row
+            .checked_sub(self.area.y)
+            .and_then(|row| self.visible.get(usize::from(row)))
+        else {
+            return false;
+        };
+        if visible.activity_ids.is_empty() || !self.disclosure.is_expanded(&visible.activity_ids) {
+            return false;
+        }
+        let Some(index) = self.canonical_activity_index(cells, &visible.activity_ids) else {
+            return false;
+        };
+        self.toggle_activity(cells, index);
+        true
+    }
+
     pub(super) fn handle_disclosure_key(
         &mut self,
         key: KeyEvent,

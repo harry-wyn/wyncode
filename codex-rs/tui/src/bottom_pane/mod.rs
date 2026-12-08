@@ -82,7 +82,11 @@ mod config_panel;
 mod empty_state_policy;
 mod hook_status;
 mod mcp_server_elicitation;
+mod model_effort_picker;
 mod multi_select_picker;
+pub(crate) use model_effort_picker::EffortChoice;
+pub(crate) use model_effort_picker::ModelEffortPicker;
+pub(crate) use model_effort_picker::ModelRow;
 pub(crate) use multi_select_picker::MultiSelectItem;
 pub(crate) use multi_select_picker::MultiSelectPicker;
 #[cfg(test)]
@@ -2471,14 +2475,6 @@ impl BottomPane {
                     })),
                 );
             }
-            // Avoid double-surfacing the same summary and avoid adding an extra
-            // row while the status line is already visible.
-            if self.status_widget().is_none() && !self.unified_exec_footer.is_empty() {
-                flex.push(
-                    /*flex*/ 0,
-                    RenderableItem::Borrowed(&self.unified_exec_footer),
-                );
-            }
             let has_pending_thread_approvals = !self.pending_thread_approvals.is_empty();
             let has_questions = self
                 .questions
@@ -2488,9 +2484,8 @@ impl BottomPane {
                 || !self.pending_input_preview.queued_messages.is_empty()
                 || !self.pending_input_preview.pending_steers.is_empty()
                 || !self.pending_input_preview.rejected_steers.is_empty();
-            let has_status_or_footer = self.status_widget().is_some()
-                || self.hook_status_message.is_some()
-                || !self.unified_exec_footer.is_empty();
+            let has_status_or_footer =
+                self.status_widget().is_some() || self.hook_status_message.is_some();
             let has_inline_previews = has_pending_thread_approvals || has_pending_input;
             if !has_inline_previews
                 && self.status_widget().is_some()

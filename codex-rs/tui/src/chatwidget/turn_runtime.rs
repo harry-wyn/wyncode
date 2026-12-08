@@ -74,7 +74,7 @@ impl ChatWidget {
     pub(super) fn log_websocket_timing_totals(&mut self, delta: RuntimeMetricsSummary) {
         if let Some(label) = history_cell::runtime_metrics_label(delta.responses_api_summary()) {
             self.add_plain_history_lines(vec![
-                vec!["• ".dim(), format!("WebSocket timing: {label}").dark_gray()].into(),
+                vec!["● ".dim(), format!("WebSocket timing: {label}").dark_gray()].into(),
             ]);
         }
     }
@@ -137,6 +137,38 @@ impl ChatWidget {
         }
     }
 
+    /// Copies finished turns to the Claude Code session file so either tool can resume them.
+    fn mirror_turn_to_claude(&self) {
+        let (Some(thread_id), Some(rollout_path), Some(home)) = (
+            self.thread_id(),
+            self.current_rollout_path.clone(),
+            std::env::var_os("HOME"),
+        ) else {
+            return;
+        };
+        let codex_home = self.config.codex_home.to_path_buf();
+        let cwd = self.config.cwd.to_path_buf();
+        let model = self.current_model().to_string();
+        tokio::spawn(async move {
+            // ponytail: fixed wait for the rollout writer; a late turn lands with the next one.
+            tokio::time::sleep(std::time::Duration::from_millis(750)).await;
+            let result = tokio::task::spawn_blocking(move || {
+                codex_external_agent_migration::sessions::mirror_thread_to_claude(
+                    &codex_home,
+                    &std::path::Path::new(&home).join(".claude"),
+                    &rollout_path,
+                    thread_id,
+                    &cwd,
+                    &model,
+                )
+            })
+            .await;
+            if let Ok(Err(err)) = result {
+                tracing::warn!(error = %err, "failed to mirror turn to Claude Code");
+            }
+        });
+    }
+
     pub(super) fn on_task_complete(
         &mut self,
         last_agent_message: Option<String>,
@@ -173,11 +205,21 @@ impl ChatWidget {
         self.flush_completed_tool_activity();
         if !from_replay {
             self.collect_runtime_metrics_delta();
+            self.mirror_turn_to_claude();
         }
         let runtime_metrics = (!from_replay && !self.turn_runtime_metrics.is_empty())
             .then_some(self.turn_runtime_metrics);
         if let Some(completion) = completion {
-            self.add_to_history(completion.with_runtime_metrics(runtime_metrics));
+            let background_shells = if from_replay {
+                0
+            } else {
+                self.unified_exec_processes.len()
+            };
+            self.add_to_history(
+                completion
+                    .with_runtime_metrics(runtime_metrics)
+                    .with_background_shells(background_shells),
+            );
         } else if let Some(runtime_metrics) = runtime_metrics {
             self.add_to_history(history_cell::FinalMessageSeparator::new(
                 /*elapsed_seconds*/ None,
@@ -394,7 +436,7 @@ impl ChatWidget {
         self.finalize_turn();
 
         let message = if message.trim().is_empty() {
-            "Codex is currently experiencing high load.".to_string()
+            "Wyncode is currently experiencing high load.".to_string()
         } else {
             message
         };
@@ -504,7 +546,7 @@ impl ChatWidget {
         // Keep owner remediation in history even when the optional backend banner is unavailable.
         let (message, nudge) = match rate_limit_reached_type {
             Some(RateLimitReachedType::WorkspaceOwnerCreditsDepleted) => (
-                    "You're out of credits. Your workspace is out of credits. Add credits to continue using Codex."
+                    "You're out of credits. Your workspace is out of credits. Add credits to continue using Wyncode."
                         .to_string(),
                     None,
             ),

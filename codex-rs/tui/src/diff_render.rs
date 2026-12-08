@@ -461,7 +461,7 @@ fn render_changes_block(
     let total_removed: usize = rows.iter().map(|r| r.removed).sum();
     let file_count = rows.len();
     let noun = if file_count == 1 { "file" } else { "files" };
-    let mut header_spans: Vec<RtSpan<'static>> = vec!["• ".dim()];
+    let mut header_spans: Vec<RtSpan<'static>> = vec!["● ".dim()];
     if let [row] = &rows[..] {
         let verb = match row.change {
             FileChange::Add { .. } => "Added",

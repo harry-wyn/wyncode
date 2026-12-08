@@ -144,7 +144,7 @@ fn external_agent_config_migration_started_lines(
 
     let mut lines = vec![
         vec![
-            "• ".dim(),
+            "● ".dim(),
             "Import started.".cyan(),
             " You can keep working while it finishes.".into(),
         ]
@@ -200,7 +200,7 @@ pub(crate) fn external_agent_config_migration_finished_lines(
     };
     let mut lines = vec![
         vec![
-            "• ".dim(),
+            "● ".dim(),
             "Import finished: ".into(),
             format!("{imported_count} imported").green(),
             ", ".into(),

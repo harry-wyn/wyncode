@@ -595,10 +595,17 @@ async fn run_resume_picker_with_launch_context(
     config: &Config,
     local_settings: &crate::local_settings::LocalSettings,
     show_all: bool,
-    app_servers: Vec<AppServerPickerBackend>,
+    mut app_servers: Vec<AppServerPickerBackend>,
     displayed_owner: crate::backend_id::BackendId,
     launch_context: SessionPickerLaunchContext,
 ) -> Result<SessionSelection> {
+    if !uses_remote_filesystem {
+        for backend in &mut app_servers {
+            if let Err(err) = backend.session.sync_claude_sessions(&config.cwd).await {
+                tracing::warn!(error = %err, "failed to sync Claude Code sessions");
+            }
+        }
+    }
     let has_multiple_backends = app_servers.len() > 1;
     let Some(app_server) = app_servers
         .iter()

@@ -11,6 +11,72 @@ pub(super) const MODEL_SELECTION_VIEW_ID: &str = "model-selection";
 pub(super) const ALL_MODELS_SELECTION_VIEW_ID: &str = "all-models-selection";
 
 impl ChatWidget {
+    /// Open the combined model and effort screen over the untouched composer draft.
+    pub(crate) fn open_model_effort_picker(&mut self) {
+        if !self.is_session_configured() {
+            self.add_info_message(
+                "Model selection is disabled until startup completes.".to_string(),
+                /*hint*/ None,
+            );
+            return;
+        }
+        if self.restrict_model_picker_to_luna_reserve() {
+            self.open_model_popup();
+            return;
+        }
+        let Ok(presets) = self.model_catalog.try_list_models();
+        let current_model = self.current_model().to_string();
+        let current_effort = self.effective_reasoning_effort();
+        let rows = presets
+            .into_iter()
+            .filter(|preset| preset.show_in_picker)
+            .map(|preset| {
+                let is_current = preset.model == current_model;
+                let efforts: Vec<crate::bottom_pane::EffortChoice> = preset
+                    .supported_reasoning_efforts
+                    .iter()
+                    .map(|option| {
+                        let scope = self.should_prompt_plan_mode_reasoning_scope(
+                            &preset.model,
+                            Some(option.effort.clone()),
+                        );
+                        crate::bottom_pane::EffortChoice {
+                            effort: option.effort.clone(),
+                            actions: self.model_selection_actions(
+                                preset.model.clone(),
+                                Some(option.effort.clone()),
+                                scope,
+                            ),
+                        }
+                    })
+                    .collect();
+                let index_of = |effort: &ReasoningEffortConfig| {
+                    efforts.iter().position(|choice| &choice.effort == effort)
+                };
+                let default_effort_index =
+                    index_of(&preset.default_reasoning_effort).unwrap_or(0);
+                let effort_index = current_effort
+                    .as_ref()
+                    .filter(|_| is_current)
+                    .and_then(index_of)
+                    .unwrap_or(default_effort_index);
+                crate::bottom_pane::ModelRow {
+                    name: preset.display_name,
+                    description: preset.description,
+                    is_current,
+                    efforts,
+                    effort_index,
+                    default_effort_index,
+                }
+            })
+            .collect();
+        self.bottom_pane
+            .show_view(Box::new(crate::bottom_pane::ModelEffortPicker::new(
+                rows,
+                self.app_event_tx.clone(),
+            )));
+    }
+
     /// Open a popup to choose a quick auto model. Selecting "All models"
     /// opens the full picker with every available preset.
     pub(crate) fn open_model_popup(&mut self) {

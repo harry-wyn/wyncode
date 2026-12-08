@@ -20,6 +20,7 @@ use codex_external_agent_migration::sessions::PendingSessionImport;
 use codex_external_agent_migration::sessions::SessionImportTarget;
 use codex_external_agent_migration::sessions::SessionMetadataMode;
 use codex_external_agent_migration::sessions::append_existing_session;
+use codex_external_agent_migration::sessions::forget_session_import;
 use codex_external_agent_migration::sessions::append_imported_session_connector_names;
 use codex_external_agent_migration::sessions::detect_imported_cla_session_connectors_by_source_path;
 use codex_external_agent_migration::sessions::prepare_validated_session_import_with_metadata_mode;
@@ -36,6 +37,7 @@ use codex_protocol::protocol::ThreadMemoryMode;
 use codex_rollout::RolloutItem;
 use codex_rollout::into_persisted_rollout_items;
 use codex_thread_store::AppendThreadItemsParams;
+use codex_thread_store::ArchiveThreadParams;
 use codex_thread_store::CreateThreadParams;
 use codex_thread_store::PersistContext;
 use codex_thread_store::ThreadMetadataPatch;
@@ -300,6 +302,10 @@ impl ExternalAgentSessionImporter {
             } => {
                 let cwd = session.cwd.clone();
                 let title = session.title.clone();
+                // A live thread keeps running; the next sync after it closes picks the file up.
+                if self.thread_manager.get_thread(thread_id).await.is_ok() {
+                    return Ok(None);
+                }
                 let appended = append_existing_session(
                     &self.codex_home,
                     self.append_checkpoint_permits.as_ref(),
@@ -314,12 +320,30 @@ impl ExternalAgentSessionImporter {
                     },
                 )
                 .await;
-                Ok(appended.then_some(SessionImportOutcome::Appended {
-                    cwd,
+                if appended {
+                    return Ok(Some(SessionImportOutcome::Appended {
+                        cwd,
+                        source_path,
+                        imported_thread_id: thread_id,
+                        title,
+                    }));
+                }
+                // The thread has its own turns, so the shared file is rebuilt into a new one.
+                // Archiving keeps the old thread recoverable.
+                let _ = self
+                    .thread_store
+                    .archive_thread(ArchiveThreadParams { thread_id })
+                    .await;
+                let _ = forget_session_import(&self.codex_home, &source_path);
+                self.create_session_import(
                     source_path,
-                    imported_thread_id: thread_id,
-                    title,
-                }))
+                    source_content_sha256,
+                    attributed_mcp_server_ids,
+                    session,
+                )
+                .await
+                .map(SessionImportOutcome::Created)
+                .map(Some)
             }
         }
     }

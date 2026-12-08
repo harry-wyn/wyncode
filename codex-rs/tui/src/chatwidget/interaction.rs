@@ -166,6 +166,17 @@ impl ChatWidget {
             return KeyEventAction::None;
         }
 
+        if key_event.code == KeyCode::Down
+            && key_event.kind == KeyEventKind::Press
+            && key_event.modifiers.is_empty()
+            && !self.unified_exec_processes.is_empty()
+            && self.bottom_pane.composer_is_empty()
+            && self.bottom_pane.no_modal_or_popup_active()
+        {
+            self.dispatch_command(SlashCommand::Ps);
+            return KeyEventAction::None;
+        }
+
         if self.handle_reasoning_shortcut(key_event) || self.handle_permission_shortcut(key_event) {
             self.bottom_pane.clear_quit_shortcut_hint();
             self.quit_shortcut_expires_at = None;

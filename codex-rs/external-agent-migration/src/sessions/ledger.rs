@@ -122,6 +122,47 @@ pub(crate) fn find_existing_session_import(
     })
 }
 
+/// The shared session file behind a thread, when it has one.
+pub(crate) fn imported_source_for_thread(
+    codex_home: &Path,
+    thread_id: ThreadId,
+) -> io::Result<Option<PathBuf>> {
+    Ok(load_import_ledger(codex_home)?
+        .records
+        .into_iter()
+        .rev()
+        .find(|record| record.imported_thread_id == thread_id)
+        .map(|record| record.source_path))
+}
+
+/// Drops every record for a source so its next import starts a fresh thread.
+pub fn forget_session_import(codex_home: &Path, source_path: &Path) -> io::Result<()> {
+    let source_path = canonical_source_path(source_path)?;
+    let mut ledger = load_import_ledger(codex_home)?;
+    ledger.records.retain(|record| record.source_path != source_path);
+    save_import_ledger(codex_home, &ledger)
+}
+
+/// Makes `thread_id` the only owner of a source at its current contents.
+pub(crate) fn replace_session_import(
+    codex_home: &Path,
+    source_path: &Path,
+    thread_id: ThreadId,
+) -> io::Result<()> {
+    forget_session_import(codex_home, source_path)?;
+    let source_path = canonical_source_path(source_path)?;
+    record_completed_session_imports(
+        codex_home,
+        vec![CompletedExternalAgentSessionImport {
+            source_content_sha256: session_content_sha256(&source_path)?,
+            source_path,
+            imported_thread_id: thread_id,
+            connector_names: Vec::new(),
+            title: None,
+        }],
+    )
+}
+
 pub(super) fn checkpoint_existing_session_import(
     codex_home: &Path,
     source_path: &Path,
@@ -407,7 +448,7 @@ fn canonical_source_path(path: &Path) -> io::Result<PathBuf> {
     fs::canonicalize(path)
 }
 
-fn session_content_sha256(path: &Path) -> io::Result<String> {
+pub(crate) fn session_content_sha256(path: &Path) -> io::Result<String> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = [0; SESSION_HASH_BUFFER_SIZE];

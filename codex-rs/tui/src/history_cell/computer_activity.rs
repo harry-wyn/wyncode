@@ -168,7 +168,7 @@ impl HistoryCell for ComputerActivityCell {
                     ReducedMotionIndicator::StaticBullet,
                 )
             })
-            .unwrap_or_else(|| "•".dim());
+            .unwrap_or_else(|| "●".dim());
         let label = if active.is_some() {
             "Using computer"
         } else {

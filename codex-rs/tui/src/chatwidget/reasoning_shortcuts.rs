@@ -53,6 +53,12 @@ impl ChatWidget {
     /// persisting them. In Plan mode, shortcuts apply only to the active
     /// Plan-mode override and skip the global-vs-Plan scope prompt.
     pub(super) fn handle_reasoning_shortcut(&mut self, key_event: KeyEvent) -> bool {
+        if [crate::key_hint::alt(crossterm::event::KeyCode::Char('p'))].is_pressed(key_event)
+            && self.bottom_pane.no_modal_or_popup_active()
+        {
+            self.open_model_effort_picker();
+            return true;
+        }
         let direction = if self
             .chat_keymap
             .decrease_reasoning_effort

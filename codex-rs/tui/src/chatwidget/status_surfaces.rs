@@ -201,7 +201,27 @@ impl ChatWidget {
         }
     }
 
+    /// Default footer: permission mode, then background shells when any are running.
+    fn default_footer_line(&self) -> Line<'static> {
+        let mode = permissions_display(&self.config).to_lowercase();
+        let mut text = format!("{mode} mode on");
+        match self.unified_exec_processes.len() {
+            0 => {}
+            1 => text.push_str(" · 1 shell · ↓ to manage"),
+            count => text.push_str(&format!(" · {count} shells · ↓ to manage")),
+        }
+        Line::from(vec![
+            "⏵⏵ ".fg(crate::spinner::accent()),
+            text.dim(),
+        ])
+    }
+
     fn refresh_status_line_from_selections(&mut self, selections: &StatusSurfaceSelections) {
+        if self.config.tui_status_line.is_none() {
+            self.bottom_pane.set_status_line_enabled(/*enabled*/ true);
+            self.set_status_line(Some(self.default_footer_line().into()));
+            return;
+        }
         let enabled = !selections.status_line_items.is_empty();
         self.bottom_pane.set_status_line_enabled(enabled);
         if !enabled {

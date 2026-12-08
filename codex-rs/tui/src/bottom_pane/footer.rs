@@ -319,19 +319,7 @@ fn left_side_line(
     let mut line = Line::from("");
     match state.hint {
         SummaryHintKind::None => {}
-        SummaryHintKind::Shortcuts => {
-            if let Some(key) = key_hints.agents {
-                line.extend(key.spans());
-                line.push_span(" for agents".set_style(secondary_text_style()));
-                if key_hints.toggle_shortcuts.is_some() {
-                    line.push_span(" · ".set_style(secondary_text_style()));
-                }
-            }
-            if let Some(key) = key_hints.toggle_shortcuts {
-                line.extend(key.spans());
-                line.push_span(" for shortcuts".set_style(secondary_text_style()));
-            }
-        }
+        SummaryHintKind::Shortcuts => {}
         SummaryHintKind::QueueMessage => {
             if let Some(key) = key_hints.queue {
                 line.extend(key.spans());
@@ -758,7 +746,7 @@ fn footer_from_props_lines(
     // The configurable status line has its own layout. An agent label by itself still belongs
     // to the ordinary footer flow.
     if shows_passive_footer_line(props) && props.active_agent_label.is_some() {
-        return vec![passive_footer_suffix(props, /*has_status*/ false)];
+        return vec![passive_footer_suffix(props)];
     }
     match props.mode {
         FooterMode::QuitShortcutReminder => {
@@ -824,7 +812,7 @@ pub(crate) fn passive_footer_status_line(props: &FooterProps) -> Option<FooterCo
         Some(content @ FooterContent::Extension { .. }) => return Some(content.clone()),
         None => HyperlinkLine::default(),
     };
-    let suffix = passive_footer_suffix(props, status.is_some());
+    let suffix = passive_footer_suffix(props);
     if status.is_none() && suffix.spans.is_empty() {
         return None;
     }
@@ -836,20 +824,10 @@ pub(crate) fn passive_footer_status_line(props: &FooterProps) -> Option<FooterCo
     Some(FooterContent::HyperlinkLine(line))
 }
 
-fn passive_footer_suffix(props: &FooterProps, has_status: bool) -> Line<'static> {
+fn passive_footer_suffix(props: &FooterProps) -> Line<'static> {
     let mut line = Line::default();
     if let Some(active_agent_label) = &props.active_agent_label {
         line.push_span(active_agent_label.clone().set_style(secondary_text_style()));
-    }
-    if props.mode == FooterMode::ComposerEmpty
-        && let Some(key) = props.key_hints.agents
-        && (has_status || !line.spans.is_empty())
-    {
-        if !line.spans.is_empty() {
-            line.push_span(" · ".set_style(secondary_text_style()));
-        }
-        line.extend(key.spans());
-        line.push_span(" for agents".set_style(secondary_text_style()));
     }
     line
 }

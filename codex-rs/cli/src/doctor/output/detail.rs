@@ -270,7 +270,7 @@ fn install_details(parsed: &[ParsedDetail], options: HumanOutputOptions) -> Vec<
             "managed by pnpm",
             "managed by Vite+",
             "managed package root",
-            "PATH codex entries",
+            "PATH wyncode entries",
         ],
         &["PATH codex #"],
     );

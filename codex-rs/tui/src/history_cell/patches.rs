@@ -188,7 +188,7 @@ impl HistoryCell for ViewImageHistoryCell {
 
     fn display_lines(&self, width: u16) -> Vec<Line<'static>> {
         let line = vec![
-            "• ".dim(),
+            "● ".dim(),
             "Viewed image ".bold(),
             self.filename.replace(['\n', '\r', '\t'], " ").dim(),
         ]
@@ -226,7 +226,7 @@ impl HistoryCell for ViewImageHistoryCell {
         adaptive_wrap_hyperlink_lines(
             &[line],
             RtOptions::new(usize::from(width))
-                .initial_indent("• ".dim().into())
+                .initial_indent("● ".dim().into())
                 .subsequent_indent("  ".into()),
         )
     }
@@ -262,7 +262,7 @@ pub(crate) fn new_image_generation_call(
     let heading = if status == "failed" {
         vec!["✗ ".red().bold(), "Image generation failed".bold()].into()
     } else {
-        vec!["• ".dim(), "Generated Image:".bold()].into()
+        vec!["● ".dim(), "Generated Image:".bold()].into()
     };
     let mut lines: Vec<Line<'static>> = vec![heading, vec!["  └ ".dim(), detail.dim()].into()];
     if let Some(saved_path) = &saved_path {

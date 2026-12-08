@@ -77,6 +77,21 @@ impl CodexHomeUserInstructionsProvider {
                 };
             }
         }
+        // Share Claude Code's global instructions when no native file overrides them.
+        if let Some(home) = std::env::var_os("HOME")
+            && let Ok(contents) =
+                tokio::fs::read_to_string(std::path::Path::new(&home).join(".claude/CLAUDE.md"))
+                    .await
+            && !contents.trim().is_empty()
+        {
+            return LoadedUserInstructions {
+                instructions: Some(Instructions {
+                    text: contents.trim().to_string(),
+                    source: None,
+                }),
+                warnings,
+            };
+        }
         LoadedUserInstructions {
             instructions: None,
             warnings,

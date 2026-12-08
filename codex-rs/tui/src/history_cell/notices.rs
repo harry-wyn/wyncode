@@ -73,7 +73,7 @@ impl HistoryCell for UpdateAvailableHistoryCell {
         let update_instruction = if let Some(update_action) = self.update_action {
             format!("Run {} to update.", update_action.command_str())
         } else {
-            "See https://github.com/openai/codex for installation options.".to_string()
+            "See https://github.com/openai/wyncode for installation options.".to_string()
         };
         vec![
             Line::from("Update available!"),
@@ -332,7 +332,7 @@ impl HistoryCell for DeprecationNoticeCell {
     }
 }
 pub(crate) fn new_info_event(message: String, hint: Option<String>) -> PlainHistoryCell {
-    let mut line = vec!["• ".dim(), message.into()];
+    let mut line = vec!["● ".dim(), message.into()];
     if let Some(hint) = hint {
         line.push(" ".into());
         line.push(hint.dark_gray());
@@ -373,7 +373,7 @@ impl HistoryCell for ThreadRecapLoadingCell {
                     MotionMode::from_animations_enabled(self.animations_enabled),
                     ReducedMotionIndicator::StaticBullet,
                 )
-                .unwrap_or_else(|| "•".dim()),
+                .unwrap_or_else(|| "●".dim()),
                 " ".into(),
                 "Generating conversation recap".bold(),
                 "…".dim(),

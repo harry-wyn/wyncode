@@ -18,6 +18,10 @@ pub(super) async fn run_main_inner(
             "--no-daemon cannot be used with --remote.",
         ));
     }
+    // Source builds have no packaged daemon to start, so sessions stay in this process.
+    if explicit_remote_endpoint.is_none() {
+        cli.no_daemon = true;
+    }
     if explicit_remote_endpoint.is_some() && !cli.add_dir.is_empty() {
         return Err(std::io::Error::other(
             "--add-dir is not supported with --remote. Configure additional workspace roots on the server.",
@@ -44,7 +48,7 @@ pub(super) async fn run_main_inner(
         }
         if cli.fork_picker || cli.fork_last {
             return Err(std::io::Error::other(
-                "`codex fork --worktree` requires an explicit session ID",
+                "`wyncode fork --worktree` requires an explicit session ID",
             ));
         }
     }
@@ -101,7 +105,7 @@ pub(super) async fn run_main_inner(
     let codex_home = match find_codex_home() {
         Ok(codex_home) => codex_home.to_path_buf(),
         Err(err) => {
-            eprintln!("Error finding codex home: {err}");
+            eprintln!("Error finding wyncode home: {err}");
             std::process::exit(1);
         }
     };

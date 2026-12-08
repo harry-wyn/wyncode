@@ -45,6 +45,12 @@ impl ExecCell {
         {
             return Some(ActivityDisclosure::Generic);
         }
+        if !call.is_unified_exec_interaction()
+            && !self.is_active()
+            && call.output.as_ref().is_some_and(|output| output.exit_code == 0)
+        {
+            return Some(ActivityDisclosure::Generic);
+        }
         let script = strip_bash_lc_and_escape(&call.command);
         if script.lines().nth(/*n*/ 1).is_some()
             || self
@@ -78,17 +84,23 @@ impl ExecCell {
             return Vec::new();
         }
         let nonzero_exit = call.output.as_ref().filter(|output| output.exit_code != 0);
+        if nonzero_exit.is_none() && !self.is_active() && !call.is_unified_exec_interaction() {
+            return vec![clipped_line(
+                Line::from("  Ran 1 shell command".dim()),
+                width,
+            )];
+        }
         let marker = if nonzero_exit.is_some() {
-            "•".bold()
+            "●".bold()
         } else if self.is_active() {
             activity_indicator(
                 call.start_time,
                 MotionMode::from_animations_enabled(self.animations_enabled()),
                 ReducedMotionIndicator::StaticBullet,
             )
-            .unwrap_or_else(|| "•".dim())
+            .unwrap_or_else(|| "●".dim())
         } else {
-            "•".green().bold()
+            "●".green().bold()
         };
         let title = if let Some(output) = nonzero_exit {
             format!("Exited (status {})", output.exit_code)
@@ -116,7 +128,7 @@ impl ExecCell {
                 let mut line = ansi_escape_line(raw.as_ref());
                 line.spans.insert(
                     /*index*/ 0,
-                    if index == 0 { "  └ " } else { "    " }.dim(),
+                    if index == 0 { "  ⎿  " } else { "     " }.dim(),
                 );
                 line.spans.iter_mut().for_each(|span| {
                     span.style = span.style.add_modifier(Modifier::DIM);
@@ -124,7 +136,7 @@ impl ExecCell {
                 lines.push(clipped_line(line, width));
             }
             if lines.len() == 1 && !call.is_unified_exec_interaction() {
-                lines.push(clipped_line(Line::from("  └ (no output)".dim()), width));
+                lines.push(clipped_line(Line::from("  ⎿  (no output)".dim()), width));
             }
         }
         lines

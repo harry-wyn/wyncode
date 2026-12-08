@@ -1,3 +1,7 @@
+Wyncode
+Modified from OpenAI Codex. Changes include the terminal interface, default model
+provider, session sharing and product naming.
+
 OpenAI Codex
 Copyright 2025 OpenAI
 

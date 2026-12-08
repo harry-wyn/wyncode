@@ -261,9 +261,9 @@ impl HistoryCell for UserHistoryCell {
                 super::async_replies::render(replies, cwd, usize::from(wrap_width))
             } else {
                 let marker = if self.is_spoken() {
-                    "› ".red().bold()
+                    "❯ ".red().bold()
                 } else {
-                    "› ".bold().dim()
+                    "❯ ".bold().dim()
                 };
                 prefix_hyperlink_lines(
                     wrap_user_message(message, text_elements, style, wrap_width),
@@ -454,13 +454,42 @@ impl ReasoningSummaryCell {
         crate::terminal_hyperlinks::adaptive_wrap_hyperlink_lines(
             &summary_lines,
             RtOptions::new(width as usize)
-                .initial_indent("• ".dim().into())
+                .initial_indent("∴ ".dim().into())
                 .subsequent_indent("  ".into()),
         )
+    }
+
+    fn collapsed_label(&self) -> String {
+        let words = self.content.split_whitespace().count();
+        let noun = if words == 1 { "word" } else { "words" };
+        format!("∴ Thought ({words} {noun})")
     }
 }
 
 impl HistoryCell for ReasoningSummaryCell {
+    fn activity_ids(&self) -> Vec<String> {
+        vec![match &self.source_item_id {
+            Some(id) => format!("reasoning:{id}"),
+            None => {
+                use std::hash::Hash;
+                use std::hash::Hasher;
+                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                self.content.hash(&mut hasher);
+                format!("reasoning:{:x}", hasher.finish())
+            }
+        }]
+    }
+
+    fn compact_hyperlink_lines(&self, width: u16) -> Vec<HyperlinkLine> {
+        if self.transcript_only {
+            return Vec::new();
+        }
+        vec![crate::history_cell::activity_preview::clipped_line(
+            Line::from(self.collapsed_label().dim()),
+            width,
+        )]
+    }
+
     fn display_lines(&self, width: u16) -> Vec<Line<'static>> {
         visible_lines(self.display_hyperlink_lines(width))
     }
@@ -522,7 +551,7 @@ impl HistoryCell for AgentMessageCell {
         let mut wrapped = Vec::new();
         for (index, line) in self.lines.iter().enumerate() {
             let initial_indent = if index == 0 && self.is_first_line {
-                "• ".dim().into()
+                "● ".dim().into()
             } else {
                 "  ".into()
             };
@@ -670,12 +699,12 @@ impl AgentMarkdownCell {
             else {
                 return prefix_hyperlink_lines(
                     vec![HyperlinkLine::new(Line::default())],
-                    "• ".dim(),
+                    "● ".dim(),
                     "  ".into(),
                 );
             };
 
-            // Re-render markdown from source at the current width. Reserve 2 columns for the "• " /
+            // Re-render markdown from source at the current width. Reserve 2 columns for the "● " /
             // " " prefix prepended below.
             let markdown = |source: &str| {
                 crate::markdown::render_markdown_agent_with_list_spacing(
@@ -691,7 +720,7 @@ impl AgentMarkdownCell {
                 if self.spoken_artifacts {
                     super::spoken_artifacts::annotate_spoken_artifacts(&mut lines, &self.cwd);
                 }
-                prefix_hyperlink_lines(lines, "• ".dim(), "  ".into())
+                prefix_hyperlink_lines(lines, "● ".bold(), "  ".into())
             } else {
                 super::async_questions::render(
                     &self.markdown_source,
@@ -782,7 +811,7 @@ impl HistoryCell for StreamingAgentTailCell {
         normalize_whitespace_only_hyperlink_lines(prefix_hyperlink_lines(
             self.lines.clone(),
             if self.is_first_line {
-                "• ".dim()
+                "● ".dim()
             } else {
                 "  ".into()
             },
@@ -836,7 +865,7 @@ pub(crate) fn new_reasoning_summary_block(
 ) -> Box<ReasoningSummaryCell> {
     let (header, content) = split_reasoning_summary_parts(&reasoning_parts);
     Box::new(ReasoningSummaryCell::new(
-        header, content, cwd, /*transcript_only*/ true,
+        header, content, cwd, /*transcript_only*/ false,
     ))
 }
 

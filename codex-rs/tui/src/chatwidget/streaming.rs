@@ -394,15 +394,8 @@ impl ChatWidget {
             if let Some(id) = &self.status_state.reasoning_item_id {
                 cell.set_source_item_id(id.clone());
             }
-            let cell: Box<dyn HistoryCell> = cell;
-            let result = match self.transcript.active_cell.as_mut() {
-                Some(active) => active.append_reasoning(cell),
-                None => Err(cell),
-            };
-            match result {
-                Ok(()) => self.bump_active_cell_revision(),
-                Err(cell) => self.add_boxed_history(cell),
-            }
+            // Thinking is its own row, so it never folds into a tool group.
+            self.add_boxed_history(cell);
         }
         self.reasoning_buffer.clear();
         // Keep the last useful summary through tools and later empty items.
@@ -453,6 +446,10 @@ impl ChatWidget {
             match content {
                 AgentMessageContent::Text { text } => message.push_str(text),
             }
+        }
+        // The importer's bookkeeping marker is for the model, not the transcript.
+        if message == "<EXTERNAL SESSION IMPORTED>" {
+            return;
         }
         let parsed = parse_assistant_markdown(&message, self.config.cwd.as_path());
         let questions = item.questions.as_deref().unwrap_or_default();

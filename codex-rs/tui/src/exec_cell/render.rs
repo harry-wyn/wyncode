@@ -14,6 +14,7 @@ use crate::motion::MotionMode;
 use crate::motion::ReducedMotionIndicator;
 use crate::motion::activity_indicator;
 use crate::render::highlight::highlight_bash_to_lines;
+use crate::text_formatting::capitalize_first;
 use crate::render::line_utils::line_to_static;
 use crate::style::accent_color;
 use crate::terminal_hyperlinks::HyperlinkLine;
@@ -39,6 +40,35 @@ use ratatui::widgets::Paragraph;
 use ratatui::widgets::Wrap;
 use textwrap::WordSplitter;
 use unicode_width::UnicodeWidthStr;
+
+/// One collapsed line for a finished read-only step, such as `Read 2 files, listed 1 directory`.
+fn exploring_summary<'a>(parsed: impl Iterator<Item = &'a ParsedCommand>) -> String {
+    let (mut reads, mut lists, mut searches, mut others) = (0, 0, 0, 0);
+    for command in parsed {
+        match command {
+            ParsedCommand::Read { .. } => reads += 1,
+            ParsedCommand::ListFiles { .. } => lists += 1,
+            ParsedCommand::Search { .. } => searches += 1,
+            ParsedCommand::Unknown { .. } => others += 1,
+        }
+    }
+    let count = |number: usize, verb: &str, noun: &str, plural: &str| {
+        (number > 0).then(|| {
+            let noun = if number == 1 { noun } else { plural };
+            format!("{verb} {number} {noun}")
+        })
+    };
+    let parts: Vec<String> = [
+        count(reads, "read", "file", "files"),
+        count(lists, "listed", "directory", "directories"),
+        count(searches, "searched", "pattern", "patterns"),
+        count(others, "ran", "shell command", "shell commands"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    format!("  {}", capitalize_first(&parts.join(", ")))
+}
 
 pub(crate) const TOOL_CALL_MAX_LINES: usize = 5;
 const USER_SHELL_TOOL_CALL_MAX_LINES: usize = 50;
@@ -150,7 +180,7 @@ pub(crate) fn output_lines(
         let prefix = if !include_prefix {
             ""
         } else if i == 0 && include_angle_pipe {
-            "  └ "
+            "  ⎿  "
         } else {
             "    "
         };
@@ -206,7 +236,7 @@ fn activity_marker(start_time: Option<Instant>, animations_enabled: bool) -> Spa
         MotionMode::from_animations_enabled(animations_enabled),
         ReducedMotionIndicator::StaticBullet,
     )
-    .unwrap_or_else(|| "•".dim())
+    .unwrap_or_else(|| "●".dim())
 }
 
 impl HistoryCell for ExecCell {
@@ -239,6 +269,16 @@ impl HistoryCell for ExecCell {
             return self.display_hyperlink_lines(width);
         }
         if self.is_exploring_cell() {
+            let finished_cleanly = !self.is_active()
+                && self.group.calls.iter().all(|call| {
+                    call.output
+                        .as_ref()
+                        .is_some_and(|output| output.exit_code == 0)
+                });
+            if finished_cleanly {
+                let parsed = self.group.calls.iter().flat_map(|call| call.parsed.iter());
+                return vec![Line::from(exploring_summary(parsed).dim()).into()];
+            }
             let mut lines = self.exploring_display_lines(width);
             lines.truncate(1 + crate::history_cell::activity_preview::DETAIL_PREVIEW_LINES);
             let nonzero_exits = self
@@ -322,7 +362,7 @@ impl ExecCell {
                 if self.is_active() {
                     activity_marker(self.active_start_time(), self.animations_enabled())
                 } else {
-                    "•".dim()
+                    "●".dim()
                 },
                 " ".into(),
                 if self.is_active() {
@@ -446,7 +486,7 @@ impl ExecCell {
 
         out.extend(prefix_hyperlink_lines(
             out_indented,
-            "  └ ".dim(),
+            "  ⎿  ".dim(),
             "    ".into(),
         ));
         out
@@ -465,31 +505,38 @@ impl ExecCell {
             .duration
             .and_then(|_| call.output.as_ref().map(|o| o.exit_code == 0));
         let bullet = match success {
-            Some(true) => "•".green().bold(),
-            Some(false) => "•".red().bold(),
+            Some(true) => "●".green().bold(),
+            Some(false) => "●".red().bold(),
             None => activity_marker(call.start_time, self.animations_enabled()),
         };
         let is_interaction = call.is_unified_exec_interaction();
         let title = if is_interaction {
             ""
         } else if self.is_active() {
-            "Running"
+            "Bash"
         } else if call.is_user_shell_command() {
             "You ran"
         } else {
-            "Ran"
+            "Bash"
         };
 
         let header_line = if is_interaction {
             Line::from(vec![bullet.clone(), " ".into()])
         } else {
-            Line::from(vec![bullet.clone(), " ".into(), title.bold(), " ".into()])
+            Line::from(vec![
+                bullet.clone(),
+                " ".into(),
+                title.bold(),
+                if title == "Bash" { "(" } else { " " }.into(),
+            ])
         };
         let header_prefix_width = header_line.width();
         let mut header = HyperlinkLine::from(header_line.clone());
 
         let cmd_display = if call.is_unified_exec_interaction() {
             format_unified_exec_interaction(&call.command, call.interaction_input.as_deref())
+        } else if title == "Bash" {
+            format!("{})", strip_bash_lc_and_escape(&call.command))
         } else {
             strip_bash_lc_and_escape(&call.command)
         };
@@ -837,11 +884,35 @@ impl ExecDisplayLayout {
 const EXEC_DISPLAY_LAYOUT: ExecDisplayLayout = ExecDisplayLayout::new(
     PrefixedBlock::new("  │ ", "  │ "),
     /*command_continuation_max_lines*/ 2,
-    PrefixedBlock::new("  └ ", "    "),
+    PrefixedBlock::new("  ⎿  ", "     "),
 );
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn exploring_summary_counts_and_pluralizes() {
+        let commands = [
+            ParsedCommand::Read {
+                cmd: "cat a".into(),
+                name: "a".into(),
+                path: "a".into(),
+            },
+            ParsedCommand::Read {
+                cmd: "cat b".into(),
+                name: "b".into(),
+                path: "b".into(),
+            },
+            ParsedCommand::ListFiles {
+                cmd: "ls".into(),
+                path: None,
+            },
+        ];
+        assert_eq!(
+            exploring_summary(commands.iter()),
+            "  Read 2 files, listed 1 directory"
+        );
+    }
+
     use super::*;
     use crate::render::line_utils::prefix_lines;
     use crate::render::line_utils::push_owned_lines;

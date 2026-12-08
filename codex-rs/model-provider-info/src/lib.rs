@@ -83,6 +83,7 @@ const MAX_REQUEST_MAX_RETRIES: u64 = 100;
 const OPENAI_PROVIDER_NAME: &str = "OpenAI";
 const OPENAI_ACTOR_AUTHORIZATION_HEADER: &str = "x-openai-actor-authorization";
 pub const OPENAI_PROVIDER_ID: &str = "openai";
+pub const DEEPSEEK_PROVIDER_ID: &str = "deepseek";
 pub const CHATGPT_CODEX_BASE_URL: &str = "https://chatgpt.com/backend-api/codex";
 const AMAZON_BEDROCK_PROVIDER_NAME: &str = "Amazon Bedrock";
 pub const AMAZON_BEDROCK_PROVIDER_ID: &str = "amazon-bedrock";
@@ -664,6 +665,38 @@ other non-default provider fields are not supported"
         provider
     }
 
+    pub fn create_deepseek_provider() -> ModelProviderInfo {
+        ModelProviderInfo {
+            name: "DeepSeek".into(),
+            base_url: Some("https://api.deepseek.com".into()),
+            model_catalog_url: None,
+            env_key: Some("DEEPSEEK_API_KEY".into()),
+            env_key_instructions: Some(
+                "Set DEEPSEEK_API_KEY or save your key to ~/.config/deepseek/api-key.".into(),
+            ),
+            experimental_bearer_token: None,
+            auth: None,
+            gateway_oauth: None,
+            aws: None,
+            capabilities: None,
+            wire_api: WireApi::Responses,
+            query_params: None,
+            http_headers: None,
+            env_http_headers: None,
+            request_max_retries: None,
+            stream_max_retries: None,
+            stream_idle_timeout_ms: None,
+            websocket_connect_timeout_ms: None,
+            requires_openai_auth: false,
+            supports_websockets: false,
+            supports_standalone_web_search: false,
+            project_id: None,
+            location: None,
+            credential_file: None,
+            include_internal_metadata: false,
+        }
+    }
+
     pub fn create_gcp_provider() -> ModelProviderInfo {
         ModelProviderInfo {
             name: GCP_PROVIDER_NAME.into(),
@@ -765,6 +798,7 @@ pub fn built_in_model_providers(
     // Other compatible providers can be added through `model_providers` in config.toml.
     [
         (OPENAI_PROVIDER_ID, openai_provider),
+        (DEEPSEEK_PROVIDER_ID, P::create_deepseek_provider()),
         (AMAZON_BEDROCK_PROVIDER_ID, amazon_bedrock_provider),
         (GCP_PROVIDER_ID, gcp_provider),
         (

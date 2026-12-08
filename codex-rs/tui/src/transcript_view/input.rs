@@ -383,6 +383,15 @@ impl TranscriptView {
                 self.extend_selection(event.column, event.row);
             }
             MouseEventKind::Up(MouseButton::Left) if dragging => {
+                let stationary_click = inside
+                    && !self.is_select_mode()
+                    && event.modifiers.is_empty()
+                    && self.selection.as_ref().is_some_and(|selection| {
+                        !selection.moved
+                            && selection.pressed_link.is_none()
+                            && selection.pointer
+                                == Some(ScreenPosition::new(event.column, event.row))
+                    });
                 // Open only a stationary click. Dragging back to the origin is still selection,
                 // and wheel scrolling clears the pointer even when it cannot move the viewport.
                 let link = if mode == MouseMode::Interactive {
@@ -409,6 +418,9 @@ impl TranscriptView {
                     self.extend_selection(event.column, event.row);
                 }
                 self.end_drag();
+                if stationary_click && self.collapse_expanded_at(cells, event.row) {
+                    return Some(ViewAction::Changed);
+                }
                 let selected = self.selected_text(cells);
                 if selected.is_none() {
                     self.end_selection(cells);

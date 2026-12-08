@@ -1148,7 +1148,7 @@ mod tests {
                         Line::from(vec![
                             "›".bold(),
                             " ".into(),
-                            "Ask Codex to do anything".dim(),
+                            "Ask Wyncode to do anything".dim(),
                         ]),
                     ])
                     .render(frame.area(), frame.buffer_mut());

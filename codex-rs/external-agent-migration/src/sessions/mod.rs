@@ -3,6 +3,7 @@
 mod append;
 mod export;
 pub(crate) mod ledger;
+mod mirror_cla;
 pub(crate) mod records_cla;
 mod records_common;
 pub(crate) mod records_cur;
@@ -20,6 +21,9 @@ pub use crate::detect::sessions::detect_imported_cla_session_connectors;
 pub use crate::detect::sessions::detect_imported_cla_session_connectors_by_source_path;
 pub use crate::detect::sessions::detect_recent_cla_sessions;
 pub use crate::detect::sessions::detect_recent_cur_sessions;
+pub use mirror_cla::claude_project_slug;
+pub use mirror_cla::mirror_thread_to_claude;
+pub use ledger::forget_session_import;
 pub use append::ExistingSessionAppend;
 pub use append::append_existing_session;
 use export::load_session_for_import_with_content_sha256;

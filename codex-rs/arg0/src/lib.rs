@@ -274,12 +274,30 @@ const ILLEGAL_ENV_VAR_PREFIX: &str = "CODEX_";
 /// Security: Do not allow `.env` files to create or modify any variables
 /// with names starting with `CODEX_`.
 fn load_dotenv() {
+    load_deepseek_key_file();
     if let Ok(codex_home) = find_codex_home()
         && let dotenv_path = codex_home.join(".env")
         && dotenv_path.is_file()
         && let Ok(iter) = dotenvy::from_path_iter(dotenv_path)
     {
         set_filtered(iter);
+    }
+}
+
+/// Use the standard DeepSeek key file when the environment does not already set a key.
+fn load_deepseek_key_file() {
+    if std::env::var_os("DEEPSEEK_API_KEY").is_some() {
+        return;
+    }
+    let Some(home) = std::env::var_os("HOME") else {
+        return;
+    };
+    let path = std::path::Path::new(&home).join(".config/deepseek/api-key");
+    if let Ok(contents) = std::fs::read_to_string(path)
+        && !contents.trim().is_empty()
+    {
+        // SAFETY: this runs during single-threaded process startup, like `set_filtered`.
+        unsafe { std::env::set_var("DEEPSEEK_API_KEY", contents.trim()) };
     }
 }
 

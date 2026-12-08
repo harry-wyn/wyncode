@@ -1206,7 +1206,7 @@ mod tests {
             "https://example.test/api/v1/projects/alpha-team/releases/2026-02-17/builds/1234567890/{}",
             "very-long-segment-".repeat(16),
         );
-        let url_line: Line<'static> = Line::from(vec!["• ".into(), long_url.into()]);
+        let url_line: Line<'static> = Line::from(vec!["● ".into(), long_url.into()]);
         insert_history_lines(&mut term, vec![url_line]).expect("insert long url line");
 
         let rows: Vec<String> = term.backend().vt100().screen().rows(0, width).collect();

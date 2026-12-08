@@ -1698,13 +1698,13 @@ impl RuntimeKeymap {
         Self {
             app: AppKeymap {
                 open_agents: default_bindings![],
-                open_transcript: default_bindings![ctrl(KeyCode::Char('t'))],
+                open_transcript: default_bindings![ctrl(KeyCode::Char('o')), ctrl(KeyCode::Char('t'))],
                 find_transcript: default_bindings![plain(KeyCode::F(3))],
                 select_transcript: default_bindings![],
                 focus_activity: default_bindings![plain(KeyCode::F(4))],
                 open_warnings: default_bindings![plain(KeyCode::F(2))],
                 open_external_editor: default_bindings![ctrl(KeyCode::Char('g'))],
-                copy: default_bindings![ctrl(KeyCode::Char('o'))],
+                copy: default_bindings![alt(KeyCode::Char('y'))],
                 clear_terminal: default_bindings![ctrl(KeyCode::Char('l'))],
                 toggle_vim_mode: default_bindings![],
                 toggle_fast_mode: default_bindings![],
@@ -1733,8 +1733,8 @@ impl RuntimeKeymap {
                 skip_question: default_bindings![ctrl(KeyCode::Char(']'))],
             },
             composer: ComposerKeymap {
-                submit: default_bindings![plain(KeyCode::Enter)],
-                queue: default_bindings![plain(KeyCode::Tab)],
+                submit: default_bindings![ctrl(KeyCode::Enter)],
+                queue: default_bindings![plain(KeyCode::Enter), plain(KeyCode::Tab)],
                 toggle_shortcuts: default_bindings![
                     plain(KeyCode::Char('?')),
                     shift(KeyCode::Char('?'))

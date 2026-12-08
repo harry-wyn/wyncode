@@ -20,6 +20,7 @@ pub struct FinalMessageSeparator {
     elapsed_seconds: Option<u64>,
     runtime_metrics: Option<RuntimeMetricsSummary>,
     completed_at: Option<DateTime<Local>>,
+    background_shells: usize,
     display_date: NaiveDate,
     clock_format: ClockFormat,
 }
@@ -33,6 +34,7 @@ impl FinalMessageSeparator {
             elapsed_seconds,
             runtime_metrics,
             completed_at: None,
+            background_shells: 0,
             display_date: Local::now().date_naive(),
             clock_format: ClockFormat::TwelveHour,
         }
@@ -45,6 +47,11 @@ impl FinalMessageSeparator {
     ) -> Self {
         self.completed_at = Some(completed_at);
         self.clock_format = clock_format;
+        self
+    }
+
+    pub(crate) fn with_background_shells(mut self, background_shells: usize) -> Self {
+        self.background_shells = background_shells;
         self
     }
 
@@ -82,7 +89,7 @@ impl FinalMessageSeparator {
                 "%b %-d, %Y at "
             };
             label_parts.push(format!(
-                "{}{}",
+                "done {}{}",
                 completed_at.format(date_format),
                 completed_at.format(self.clock_format.time_format()),
             ));
@@ -90,7 +97,12 @@ impl FinalMessageSeparator {
         if let Some(metrics_label) = self.runtime_metrics.and_then(runtime_metrics_label) {
             label_parts.push(metrics_label);
         }
-        (!label_parts.is_empty()).then(|| label_parts.join(" • "))
+        match self.background_shells {
+            0 => {}
+            1 => label_parts.push("1 shell still running".to_string()),
+            count => label_parts.push(format!("{count} shells still running")),
+        }
+        (!label_parts.is_empty()).then(|| label_parts.join(" · "))
     }
 }
 impl HistoryCell for FinalMessageSeparator {
@@ -107,6 +119,14 @@ impl HistoryCell for FinalMessageSeparator {
                 textwrap::wrap(&label, options)
                     .into_iter()
                     .map(|line| Line::from(line.into_owned()).dim())
+                    .enumerate()
+                    .map(|(index, mut line)| {
+                        if index == 0 && width > 2 {
+                            line.spans[0].content =
+                                line.spans[0].content.replacen("  ", "✻ ", 1).into();
+                        }
+                        line
+                    })
                     .collect()
             })
             .unwrap_or_default()
@@ -117,6 +137,24 @@ impl HistoryCell for FinalMessageSeparator {
             .map(|label| vec![Line::from(label)])
             .unwrap_or_default()
     }
+}
+
+/// Reports a background shell that finished after its turn ended.
+pub(crate) fn new_background_command_finished(
+    command: &str,
+    exit_code: Option<i32>,
+) -> PlainHistoryCell {
+    let code = exit_code.unwrap_or(-1);
+    let outcome = if code == 0 { "completed" } else { "failed" };
+    let marker = if code == 0 {
+        "●".green().bold()
+    } else {
+        "●".red().bold()
+    };
+    PlainHistoryCell::new(vec![Line::from(vec![
+        marker,
+        format!(" Background command \"{command}\" {outcome} (exit code {code})").into(),
+    ])])
 }
 
 #[cfg(test)]

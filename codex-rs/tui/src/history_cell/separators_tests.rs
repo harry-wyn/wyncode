@@ -199,3 +199,18 @@ fn completion_rendering_uses_the_captured_display_date() {
     insta::assert_snapshot!(cell.display_lines(/*width*/ 80)[0].to_string(), @"  2:32 PM");
     assert_eq!(cell.raw_lines(), vec![Line::from("2:32 PM")]);
 }
+
+#[test]
+fn background_command_line_reports_outcome() {
+    let text = |exit_code| {
+        new_background_command_finished("npm test", exit_code).display_lines(80)[0].to_string()
+    };
+    assert_eq!(
+        text(Some(0)),
+        "● Background command \"npm test\" completed (exit code 0)"
+    );
+    assert_eq!(
+        text(Some(2)),
+        "● Background command \"npm test\" failed (exit code 2)"
+    );
+}

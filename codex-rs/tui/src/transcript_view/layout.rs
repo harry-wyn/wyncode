@@ -3,6 +3,7 @@
 //! Mutable cells refresh each frame, then share that frame's layout across measurement and paint.
 //! Stable cells also invalidate when animation ticks, syntax themes, or terminal colors change.
 
+use ratatui::style::Modifier;
 use crate::history_cell::ActivityDisclosure;
 use crate::key_hint::ShortcutHint;
 use crate::keymap::KeymapContext;
@@ -58,6 +59,19 @@ pub(super) fn activity_layout(
     }
 }
 
+/// Activity details stay faint when opened, so they read as secondary to the agent's answer.
+fn faint(mut lines: Vec<HyperlinkLine>) -> Vec<HyperlinkLine> {
+    for line in &mut lines {
+        for span in &mut line.line.spans {
+            span.style = span.style.add_modifier(Modifier::DIM);
+        }
+        if let Some(source) = &mut line.source {
+            source.span_style = source.span_style.add_modifier(Modifier::DIM);
+        }
+    }
+    lines
+}
+
 fn cell_content_layout(
     cell: &dyn HistoryCell,
     width: u16,
@@ -69,7 +83,7 @@ fn cell_content_layout(
         activity_layout(
             ActivityTranscriptLines {
                 activity: if presentation.expanded {
-                    cell.expanded_hyperlink_lines(width)
+                    faint(cell.expanded_hyperlink_lines(width))
                 } else {
                     cell.compact_hyperlink_lines(width)
                 },
@@ -81,10 +95,14 @@ fn cell_content_layout(
             shortcut,
         )
     } else {
-        TextLayout::new(
-            crate::history_cell::fullscreen_session_lines(cell, width, presentation.detailed, mode),
-            width,
-        )
+        let lines =
+            crate::history_cell::fullscreen_session_lines(cell, width, presentation.detailed, mode);
+        let lines = if presentation.detailed && !cell.activity_ids().is_empty() {
+            faint(lines)
+        } else {
+            lines
+        };
+        TextLayout::new(lines, width)
     };
     if let Some(protocol) = presentation.image_protocol
         && let Some(path) = cell.image_path()

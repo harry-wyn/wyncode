@@ -138,12 +138,12 @@ impl DynamicToolCallData {
 
     fn header(&self) -> Line<'static> {
         let (marker, verb) = if self.interrupted {
-            ("•".red().bold(), "Interrupted")
+            ("●".red().bold(), "Interrupted")
         } else {
             match self.status {
-                DynamicToolCallStatus::InProgress => ("•".dim(), "Calling"),
-                DynamicToolCallStatus::Completed => ("•".green(), "Called"),
-                DynamicToolCallStatus::Failed => ("•".red().bold(), "Failed"),
+                DynamicToolCallStatus::InProgress => ("●".dim(), "Calling"),
+                DynamicToolCallStatus::Completed => ("●".green(), "Called"),
+                DynamicToolCallStatus::Failed => ("●".red().bold(), "Failed"),
             }
         };
         let mut line = Line::from(vec![

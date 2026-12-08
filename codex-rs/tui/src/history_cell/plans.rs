@@ -149,7 +149,7 @@ impl ProposedPlanCell {
     ) -> Vec<HyperlinkLine> {
         self.rendered_lines.render(width, list_spacing, || {
             let mut lines = vec![
-                HyperlinkLine::new(vec!["• ".dim(), "Proposed Plan".bold()].into()),
+                HyperlinkLine::new(vec!["● ".dim(), "Proposed Plan".bold()].into()),
                 HyperlinkLine::new(Line::from(" ")),
             ];
 
@@ -269,7 +269,7 @@ impl HistoryCell for PlanUpdateCell {
         let total = self.plan.len();
         let mut lines = vec![clipped_line(
             Line::from(vec![
-                "• ".dim(),
+                "● ".dim(),
                 "Updated Plan".bold(),
                 format!(" · {completed}/{total} complete").dim(),
             ]),
@@ -338,7 +338,7 @@ impl HistoryCell for PlanUpdateCell {
         };
 
         let mut lines = vec![HyperlinkLine::new(
-            vec!["• ".dim(), "Updated Plan".bold()].into(),
+            vec!["● ".dim(), "Updated Plan".bold()].into(),
         )];
 
         let mut indented_lines = vec![];

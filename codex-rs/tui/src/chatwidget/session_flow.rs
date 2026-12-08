@@ -315,7 +315,7 @@ impl ChatWidget {
             && !name.trim().is_empty()
         {
             vec![
-                "• ".dim(),
+                "● ".dim(),
                 "Thread forked from ".into(),
                 name.fg(accent_color()),
                 " (".into(),
@@ -325,7 +325,7 @@ impl ChatWidget {
             .into()
         } else {
             vec![
-                "• ".dim(),
+                "● ".dim(),
                 "Thread forked from ".into(),
                 forked_from_id_text.fg(accent_color()),
             ]
@@ -391,7 +391,7 @@ impl ChatWidget {
 
     pub(crate) fn emit_prompt_edit_thread_event(&mut self) {
         let line: Line<'static> = vec![
-            "• ".dim(),
+            "● ".dim(),
             "Conversation reverted to this point. File changes are unchanged.".into(),
         ]
         .into();

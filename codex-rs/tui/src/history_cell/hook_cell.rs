@@ -525,9 +525,9 @@ fn hook_run_is_quiet_success(run: &HookRunSummary) -> bool {
 
 fn hook_completed_bullet(status: HookRunStatus) -> Span<'static> {
     match status {
-        HookRunStatus::Completed => "•".green().bold(),
-        HookRunStatus::Blocked | HookRunStatus::Failed | HookRunStatus::Stopped => "•".red().bold(),
-        HookRunStatus::Running => "•".into(),
+        HookRunStatus::Completed => "●".green().bold(),
+        HookRunStatus::Blocked | HookRunStatus::Failed | HookRunStatus::Stopped => "●".red().bold(),
+        HookRunStatus::Running => "●".into(),
     }
 }
 

@@ -5066,6 +5066,7 @@ dependencies = [
  "codex-context-fragments",
  "codex-core-plugins",
  "codex-exec-server",
+ "codex-external-agent-migration",
  "codex-features",
  "codex-feedback",
  "codex-file-search",

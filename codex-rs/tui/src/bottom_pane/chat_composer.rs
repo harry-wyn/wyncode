@@ -301,6 +301,8 @@
 //! overall state machine, since it affects which transitions are even possible from a given UI
 //! state.
 //!
+use crate::style::user_message_style;
+use ratatui::widgets::Block;
 use crate::key_hint;
 use crate::key_hint::KeyBinding;
 use crate::key_hint::ShortcutHint;
@@ -320,7 +322,6 @@ use ratatui::style::Style;
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::text::Span;
-use ratatui::widgets::Block;
 use ratatui::widgets::Paragraph;
 use ratatui::widgets::StatefulWidgetRef;
 use ratatui::widgets::Widget;
@@ -388,7 +389,6 @@ use crate::render::Insets;
 use crate::render::RectExt;
 use crate::render::renderable::Renderable;
 use crate::slash_command::SlashCommand;
-use crate::style::user_message_style;
 use crate::ui_consts::FOOTER_INDENT_COLS;
 use codex_protocol::ThreadId;
 use codex_protocol::user_input::ByteRange;
@@ -855,8 +855,11 @@ impl ChatComposer {
             history_search: None,
             vim_history: VimHistory::default(),
             vim_register: vim_register::VimRegister::default(),
-            submit_keys: vec![key_hint::plain(KeyCode::Enter)],
-            queue_keys: vec![key_hint::plain(KeyCode::Tab)],
+            submit_keys: vec![key_hint::ctrl(KeyCode::Enter)],
+            queue_keys: vec![
+                key_hint::plain(KeyCode::Enter),
+                key_hint::plain(KeyCode::Tab),
+            ],
             toggle_shortcuts_keys: vec![
                 key_hint::plain(KeyCode::Char('?')),
                 key_hint::shift(KeyCode::Char('?')),
@@ -3613,9 +3616,7 @@ impl ChatComposer {
         {
             return (InputResult::None, true);
         }
-        if self.queue_keys.is_pressed(key_event)
-            && (self.is_task_running || self.queue_submissions || !self.is_bang_shell_command())
-        {
+        if self.queue_keys.is_pressed(key_event) {
             return self.handle_submission(self.is_task_running || self.queue_submissions);
         }
 
@@ -4929,8 +4930,18 @@ impl ChatComposer {
             selection.register(status.intersection(buf.area), changed);
             selection.register(footer_rect.intersection(buf.area), changed);
         }
-        let style = user_message_style();
-        Block::default().style(style).render(composer_rect, buf);
+        let style = Style::default();
+        let rule = "─".repeat(usize::from(composer_rect.width));
+        let rule_style = Style::default().fg(crate::spinner::rule_color());
+        if composer_rect.height >= 2 {
+            buf.set_string(composer_rect.x, composer_rect.y, &rule, rule_style);
+            buf.set_string(
+                composer_rect.x,
+                composer_rect.bottom() - 1,
+                &rule,
+                rule_style,
+            );
+        }
         if let Some(previews) = options.image_previews {
             previews.render(
                 thumbnails,
@@ -4961,7 +4972,7 @@ impl ChatComposer {
                     Span::from("!").light_red().bold()
                 } else if self.luna_reserve_active {
                     // Reserve keeps one arrow at every reasoning effort; only its foreground changes.
-                    "›"
+                    "❯"
                         .fg(crate::terminal_palette::best_color((246, 197, 67)))
                         .bold()
                 } else if let Some(tier) = self.effort_tier {
@@ -4972,10 +4983,10 @@ impl ChatComposer {
                         .unwrap_or(1.0);
                     tier.prompt(charge)
                 } else {
-                    "›".bold()
+                    "❯".bold()
                 }
             } else {
-                "›".dim()
+                "❯".dim()
             };
             buf.set_span(
                 textarea_rect.x - LIVE_PREFIX_COLS,

@@ -26,8 +26,6 @@ use crate::key_hint::ShortcutHint;
 use crate::line_truncation::line_width;
 use crate::line_truncation::truncate_line_with_ellipsis_if_overflow;
 use crate::motion::MotionMode;
-use crate::motion::ReducedMotionIndicator;
-use crate::motion::activity_indicator;
 use crate::render::renderable::Renderable;
 use crate::text_formatting::capitalize_first;
 use crate::tui::FrameRequester;
@@ -42,8 +40,9 @@ pub(crate) use timer::StatusTimer;
 mod summary_shimmer;
 use summary_shimmer::summary_shimmer;
 
+const DEFAULT_HEADER: &str = "Working";
 pub(crate) const STATUS_DETAILS_DEFAULT_MAX_LINES: usize = 3;
-const DETAILS_PREFIX: &str = "  └ ";
+const DETAILS_PREFIX: &str = "  ⎿  ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StatusDetailsCapitalization {
@@ -56,6 +55,7 @@ pub(crate) struct StatusIndicatorWidget {
     /// Animated header text (defaults to "Working").
     header: String,
     header_started_at: Instant,
+    word_seed: usize,
     details: Option<String>,
     details_max_lines: usize,
     /// Optional suffix rendered after the elapsed/interrupt segment.
@@ -96,8 +96,11 @@ impl StatusIndicatorWidget {
         effects: codex_config::types::TuiEffects,
     ) -> Self {
         Self {
-            header: String::from("Working"),
+            header: String::from(DEFAULT_HEADER),
             header_started_at: Instant::now(),
+            word_seed: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since_epoch| since_epoch.subsec_nanos() as usize),
             details: None,
             details_max_lines: STATUS_DETAILS_DEFAULT_MAX_LINES,
             inline_message: None,
@@ -238,16 +241,19 @@ impl StatusIndicator<'_> {
             MotionMode::from_animations_enabled(row.animations_enabled && row.effects.shimmer);
 
         let mut spans = Vec::with_capacity(5);
-        if let Some(indicator) = activity_indicator(
-            Some(self.timer.last_resume_at),
-            progress,
-            ReducedMotionIndicator::Hidden,
-        ) {
-            spans.push(indicator);
+        if progress == MotionMode::Animated {
+            let running = now.saturating_duration_since(self.timer.last_resume_at);
+            spans.push(crate::spinner::glyph(running).fg(crate::spinner::accent()));
             spans.push(" ".into());
         }
+        let label = if row.header == DEFAULT_HEADER {
+            let word = crate::spinner::word(row.word_seed, elapsed_duration);
+            format!("{word}…")
+        } else {
+            row.header.clone()
+        };
         spans.extend(summary_shimmer(
-            &row.header,
+            &label,
             now.saturating_duration_since(row.header_started_at),
             shimmer,
         ));
@@ -257,7 +263,7 @@ impl StatusIndicator<'_> {
         if row.show_interrupt_hint
             && let Some(interrupt_binding) = row.interrupt_binding
         {
-            spans.push(format!("({pretty_elapsed} • ").dim());
+            spans.push(format!("({pretty_elapsed} · ").dim());
             spans.extend(interrupt_binding.spans());
             spans.push(" to interrupt)".dim());
         } else {

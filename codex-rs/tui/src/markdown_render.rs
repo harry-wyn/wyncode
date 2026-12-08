@@ -1082,7 +1082,7 @@ impl<'a, 'policy> Writer<'a, 'policy> {
                 None => Some(vec![Span::styled(
                     " ".repeat(width - 1)
                         + if preferences::current().lists {
-                            "• "
+                            "● "
                         } else {
                             "- "
                         },

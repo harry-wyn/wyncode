@@ -40,11 +40,22 @@ pub(crate) fn with_border_with_inner_width(
     out
 }
 
+const LOGO: [&str; 3] = [" ▐▌ ▐▌ ▐▌", " ▝█▖▟▙▗█▘", "  ▝▘ ▝▘  "];
+const LOGO_COLUMNS: usize = 11;
+
+fn model_label(model: &str) -> &str {
+    match model {
+        "deepseek-flash" => "DeepSeek V4.1 Flash",
+        "deepseek-v4-pro" => "DeepSeek V4 Pro",
+        other => other,
+    }
+}
+
 /// Brand title shared by the session header and the status card; each owns its own indentation.
 pub(crate) fn codex_title(version: &str) -> Vec<Span<'static>> {
     vec![
         ">_ ".fg(accent_color()),
-        "OpenAI Codex".bold(),
+        "Wyncode".bold(),
         format!(" (v{version})").dim(),
     ]
 }
@@ -223,7 +234,7 @@ pub(crate) fn new_session_info(
             Line::from(vec![
                 "  ".into(),
                 "/init".into(),
-                " - create an AGENTS.md file with instructions for Codex".dim(),
+                " - create an AGENTS.md file with instructions for Wyncode".dim(),
             ]),
             Line::from(vec![
                 "  ".into(),
@@ -233,7 +244,7 @@ pub(crate) fn new_session_info(
             Line::from(vec![
                 "  ".into(),
                 "/permissions".into(),
-                " - choose what Codex is allowed to do".dim(),
+                " - choose what Wyncode is allowed to do".dim(),
             ]),
             Line::from(vec![
                 "  ".into(),
@@ -381,14 +392,17 @@ impl SessionHeaderHistoryCell {
 impl HistoryCell for SessionHeaderHistoryCell {
     fn display_lines(&self, width: u16) -> Vec<Line<'static>> {
         let width = usize::from(width);
-        let mut title = vec!["  ".into()];
-        title.extend(codex_title(self.version));
+        let logo = |row: &'static str| row.fg(crate::spinner::accent());
+        let effort = self.reasoning_label().unwrap_or("high");
+        let model = format!("{} with {effort} effort", model_label(&self.model));
         let mut lines = vec![
             Line::default(),
-            Line::from(title),
+            Line::from(vec![logo(LOGO[0]), "  ".into(), "Wyncode".bold()]),
+            Line::from(vec![logo(LOGO[1]), "  ".into(), model.dim()]),
             Line::from(vec![
-                "     ".into(),
-                self.format_directory(Some(width.saturating_sub(/*rhs*/ 5)))
+                logo(LOGO[2]),
+                "  ".into(),
+                self.format_directory(Some(width.saturating_sub(LOGO_COLUMNS)))
                     .dim(),
             ]),
         ];
@@ -406,7 +420,7 @@ impl HistoryCell for SessionHeaderHistoryCell {
 
     fn raw_lines(&self) -> Vec<Line<'static>> {
         let mut lines = vec![
-            Line::from(format!("OpenAI Codex (v{})", self.version)),
+            Line::from(format!("Wyncode (v{})", self.version)),
             Line::from(format!(
                 "model: {}{}",
                 self.model,

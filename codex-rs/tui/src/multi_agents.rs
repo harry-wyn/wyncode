@@ -75,9 +75,9 @@ pub(crate) struct SpawnRequestSummary {
 
 pub(crate) fn agent_picker_status_dot_spans(is_closed: bool) -> Vec<Span<'static>> {
     let dot = if is_closed {
-        "•".into()
+        "●".into()
     } else {
-        "•".green()
+        "●".green()
     };
     vec![dot, " ".into()]
 }
@@ -486,7 +486,7 @@ fn title_with_agent(
 
 fn title_spans_line(mut spans: Vec<Span<'static>>) -> Line<'static> {
     let mut title = Vec::with_capacity(spans.len() + 1);
-    title.push(Span::from("• ").dim());
+    title.push(Span::from("● ").dim());
     title.append(&mut spans);
     title.into()
 }
